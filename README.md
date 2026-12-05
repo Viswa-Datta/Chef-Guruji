@@ -2,6 +2,8 @@
 
 Cook with what's already in your kitchen. Tell Chef Guruji what you have, or snap a photo of your fridge, and get three dishes that fit your diet, a full recipe with timers and a hands-free cook mode, plus a weekly meal plan with one grocery list.
 
+**Live:** https://chef-guruji-app.vercel.app
+
 Built with **Next.js 16**, **Supabase** (auth + Postgres with row-level security) and **Google Gemini**.
 
 ## Features
