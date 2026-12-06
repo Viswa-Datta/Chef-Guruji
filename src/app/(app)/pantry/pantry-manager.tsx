@@ -4,45 +4,36 @@ import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input, Select } from "@/components/ui/fields";
+import { Input } from "@/components/ui/fields";
 import { Panel } from "@/components/ui/misc";
-import { CATEGORIES, type Category } from "@/lib/schemas";
+import { categorize } from "@/lib/categorize";
+import { CATEGORIES } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/client";
 import type { PantryRow } from "@/lib/types";
-import { titleCase } from "@/lib/utils";
 
-const STAPLES: [string, Category][] = [
-  ["rice", "grains"],
-  ["atta", "grains"],
-  ["toor dal", "grains"],
-  ["moong dal", "grains"],
-  ["onion", "vegetables"],
-  ["tomato", "vegetables"],
-  ["potato", "vegetables"],
-  ["ginger", "vegetables"],
-  ["garlic", "vegetables"],
-  ["green chili", "vegetables"],
-  ["curd", "dairy"],
-  ["milk", "dairy"],
-  ["ghee", "dairy"],
-  ["eggs", "protein"],
-  ["garam masala", "spices"],
-  ["coriander powder", "spices"],
-  ["hing", "spices"],
-  ["curry leaves", "spices"],
-];
+const STAPLES = ["rice", "atta", "toor dal", "moong dal", "onion", "tomato", "potato", "ginger", "garlic", "green chili", "curd", "milk", "ghee", "eggs", "garam masala", "coriander powder", "hing", "curry leaves"];
+
+const LABELS: Record<string, string> = {
+  vegetables: "Vegetables",
+  fruits: "Fruits",
+  dairy: "Dairy",
+  protein: "Protein",
+  grains: "Grains & pulses",
+  spices: "Spices",
+  sauces: "Oils, sauces & sweeteners",
+  other: "Other",
+};
 
 export function PantryManager({ userId, initial }: { userId: string; initial: PantryRow[] }) {
   const [items, setItems] = useState(initial);
   const [name, setName] = useState("");
-  const [category, setCategory] = useState<Category>("vegetables");
 
-  async function add(entries: [string, Category][]) {
+  async function add(names: string[]) {
     const have = new Set(items.map((i) => i.name));
-    const rows = entries
-      .map(([n, c]) => ({ name: n.trim().toLowerCase(), category: c }))
-      .filter((r) => r.name && !have.has(r.name))
-      .map((r) => ({ ...r, user_id: userId }));
+    const rows = [...new Set(names.map((n) => n.trim().toLowerCase()))]
+      .filter((n) => n && !have.has(n))
+      // The aisle is worked out from the name; nobody has to pick one.
+      .map((name) => ({ name, category: categorize(name), user_id: userId }));
     if (!rows.length) return;
     const { data, error } = await createClient().from("pantry_items").insert(rows).select("id, name, category, created_at");
     if (error) return toast.error("Couldn't add to your pantry.");
@@ -59,8 +50,9 @@ export function PantryManager({ userId, initial }: { userId: string; initial: Pa
     }
   }
 
-  const grouped = CATEGORIES.map((c) => ({ c, list: items.filter((i) => i.category === c) })).filter((g) => g.list.length);
-  const missingStaples = STAPLES.filter(([n]) => !items.some((i) => i.name === n));
+  // Group by the name, not the stored category, so older items sort correctly too.
+  const grouped = CATEGORIES.map((c) => ({ c, list: items.filter((i) => categorize(i.name) === c) })).filter((g) => g.list.length);
+  const missingStaples = STAPLES.filter((n) => !items.some((i) => i.name === n));
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] items-start">
@@ -69,24 +61,14 @@ export function PantryManager({ userId, initial }: { userId: string; initial: Pa
           className="flex flex-col sm:flex-row gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            add(name.split(",").map((n) => [n, category] as [string, Category]));
+            add(name.split(","));
             setName("");
           }}
         >
           <label htmlFor="pantry-name" className="sr-only">
             Item
           </label>
-          <Input id="pantry-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. paneer, basmati rice" />
-          <label htmlFor="pantry-cat" className="sr-only">
-            Category
-          </label>
-          <Select id="pantry-cat" value={category} onChange={(e) => setCategory(e.target.value as Category)} className="sm:w-40">
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {titleCase(c)}
-              </option>
-            ))}
-          </Select>
+          <Input id="pantry-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Add items, e.g. paneer, basmati rice, jeera" />
           <Button type="submit" disabled={!name.trim()}>
             <Plus className="size-4" aria-hidden /> Add
           </Button>
@@ -97,7 +79,7 @@ export function PantryManager({ userId, initial }: { userId: string; initial: Pa
             {grouped.map(({ c, list }) => (
               <section key={c}>
                 <h2 className="text-sm font-semibold text-muted mb-2">
-                  {titleCase(c)} <span className="font-normal">({list.length})</span>
+                  {LABELS[c]} <span className="font-normal">({list.length})</span>
                 </h2>
                 <ul className="flex flex-wrap gap-2">
                   {list.map((i) => (
@@ -126,10 +108,10 @@ export function PantryManager({ userId, initial }: { userId: string; initial: Pa
           <h2 className="font-semibold">Common staples</h2>
           <p className="text-sm text-muted mt-1">Tap the ones you usually have.</p>
           <div className="mt-3 flex flex-wrap gap-1.5">
-            {missingStaples.map(([n, c]) => (
+            {missingStaples.map((n) => (
               <button
                 key={n}
-                onClick={() => add([[n, c]])}
+                onClick={() => add([n])}
                 className="rounded-full border border-dashed border-line-strong px-3 py-1 text-sm hover:border-accent hover:text-accent"
               >
                 + {n}
