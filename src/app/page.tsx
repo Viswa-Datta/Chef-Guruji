@@ -90,7 +90,14 @@ export default function Home() {
       <footer className="border-t border-line py-8">
         <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 flex flex-col sm:flex-row justify-between gap-2 text-sm text-muted">
           <span>Chef Guruji, built by Viswa Datta Gudapati.</span>
-          <span>Next.js, Supabase and Gemini.</span>
+          <span className="flex gap-4">
+            <Link href="/privacy" className="hover:text-ink">
+              Privacy
+            </Link>
+            <Link href="/terms" className="hover:text-ink">
+              Terms
+            </Link>
+          </span>
         </div>
       </footer>
     </div>
